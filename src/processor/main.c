@@ -8,37 +8,37 @@
 
 #include "shared_message.h"
 
-#define CAPACITY 1024
+#define N_ELEMENTS 1024
 
-const key_t key = 1339;
+const key_t key = 1337;
 
 int main() {
-    int shm_id = shmget(key, sizeof(shared_message) + CAPACITY * sizeof(message), IPC_CREAT | IPC_EXCL | 0666);
+    int shm_id = shmget(key, sizeof(SHM_shared_message) + N_ELEMENTS * sizeof(SHM_message), IPC_CREAT | IPC_EXCL | 0666);
     printf("processor:  Shared memory id: %d\n", shm_id);
     if (shm_id == -1) {
         perror("shmget");
         return 0;
     }
 
-    shared_message *shared = shmat(shm_id, 0, 0);
+    SHM_shared_message *shared = shmat(shm_id, 0, 0);
     if (shared == (void *)-1) {
         perror("shmat");
         return 0;
     }
 
-    shared_message_init(shared);
-    shared_message_print_info(shared);
+    SHM_shared_message_init(shared);
+    SHM_shared_message_print_info(shared);
 
     sleep(5);
 
     for (int i = 0; i < 16; i++) {
-        shared_message_wait_sem(&shared->free_slot);
+        SHM_sem_wait(&shared->free_slot);
 
-        shared->values[i%4].value += 1.;
+        shared->message.data[i%4].value += 1.;
 
         sem_post(&shared->ready);
 
-        shared_message_print_info(shared);
+        SHM_shared_message_print_info(shared);
     }
 
     shmdt(shared);

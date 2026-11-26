@@ -76,7 +76,7 @@ int SHM_recv(SHM_message *dst, SHM_shared_message *src) {
     }
 }
 
-void SHM_print_info(SHM_shared_message *shared) {
+void SHM_shared_message_print_info(SHM_shared_message *shared) {
     int free_slot_value, ready_value = 0;
     printf(
         "shared memory values: free_slot=%d ready=%d stop=%d\ndata: %f %f %f %f\n",

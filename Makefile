@@ -5,9 +5,6 @@ CC=gcc
 CFLAGS = -std=c11 -Wall -Wextra -Iinclude
 LDLIBS = -lm -lSDL3 -lmpc -lmpfr -lgmp
 
-VISUALIZER_PATH=src/visualizer
-VISUALIZER_ENTRYPOINT=visualizer
-
 BUILD_FOLDER = build
 
 all: $(BUILD_FOLDER)/visualizer $(BUILD_FOLDER)/processor

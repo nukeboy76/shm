@@ -44,8 +44,8 @@ void SHM_shared_message_init(SHM_shared_message *shared);
 int SHM_send(SHM_shared_message *dst, SHM_message *src);
 int SHM_recv(SHM_message *dst, SHM_shared_message *src);
 
-void shared_message_print_info(SHM_shared_message *shared);
+void SHM_shared_message_print_info(SHM_shared_message *shared);
 
-int shared_message_wait_sem(sem_t *sem);
+int SHM_sem_wait(sem_t *sem);
 
 #endif
