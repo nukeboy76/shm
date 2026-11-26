@@ -1,29 +1,31 @@
-.PHONY: build
+.PHONY: all run-processor run-visualizer run-all
 
-VISUALIZER_PATH=src/sdlvisualizer
+COMMON = src/common/field.c src/common/shared_message.c
+CC=gcc
+CFLAGS = -std=c11 -Wall -Wextra -Iinclude
+LDLIBS = -lm -lSDL3 -lmpc -lmpfr -lgmp
+
+VISUALIZER_PATH=src/visualizer
 VISUALIZER_ENTRYPOINT=visualizer
 
-PROCESSOR_PATH=src/processor
-PROCESSOR_ENTRYPOINT=processor
+BUILD_FOLDER = build
 
-BUILD_FOLDER=build
+all: $(BUILD_FOLDER)/visualizer $(BUILD_FOLDER)/processor
 
-build-visualizer:
-	gcc ${VISUALIZER_PATH}/${VISUALIZER_ENTRYPOINT}.c -l SDL3 -o ${BUILD_FOLDER}/${VISUALIZER_ENTRYPOINT}
+$(BUILD_FOLDER):
+	mkdir -p $(BUILD_FOLDER)
 
-build-processor:
-	gcc ${PROCESSOR_PATH}/${PROCESSOR_ENTRYPOINT}.c -o ${BUILD_FOLDER}/${PROCESSOR_ENTRYPOINT}
+$(BUILD_FOLDER)/processor: src/processor/main.c $(COMMON) | $(BUILD_FOLDER)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
-run-visualizer:
-	make build-visualizer && ./${BUILD_FOLDER}/${VISUALIZER_ENTRYPOINT}
+$(BUILD_FOLDER)/visualizer: src/visualizer/main.c $(COMMON) | $(BUILD_FOLDER)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
-run-processor:
-	make build-processor && ./${BUILD_FOLDER}/${PROCESSOR_ENTRYPOINT}
+run-processor: $(BUILD_FOLDER)/processor
+	./$(BUILD_FOLDER)/processor
 
-build-all:
-	gcc ${VISUALIZER_PATH}/${VISUALIZER_ENTRYPOINT}.c -l SDL3 -o ${BUILD_FOLDER}/${VISUALIZER_ENTRYPOINT}
-	gcc ${PROCESSOR_PATH}/${PROCESSOR_ENTRYPOINT}.c -o ${BUILD_FOLDER}/${PROCESSOR_ENTRYPOINT}
+run-visualizer: $(BUILD_FOLDER)/visualizer
+	./$(BUILD_FOLDER)/visualizer
 
-run-all:
-	./${BUILD_FOLDER}/${PROCESSOR_ENTRYPOINT} &
-	./${BUILD_FOLDER}/${VISUALIZER_ENTRYPOINT}
+run-all: all
+	./$(BUILD_FOLDER)/processor & ./$(BUILD_FOLDER)/visualizer
