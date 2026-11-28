@@ -1,0 +1,53 @@
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer ReferenceOrbit {
+    vec2 orbit[];
+};
+
+layout(rgba8, set = 1, binding = 0) uniform writeonly image2D output_image;
+
+layout(std140, set = 2, binding = 0) uniform Parameters {
+    float scale;
+    uint orbit_count;
+    uint max_iterations;
+    uint padding;
+} params;
+
+vec2 complex_mul(vec2 a, vec2 b) {
+    return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(output_image);
+
+    if (any(greaterThanEqual(pixel, size))) return;
+
+    vec2 dc = (vec2(pixel) + 0.5 - vec2(size) * 0.5) * params.scale;
+    dc.y = -dc.y;
+
+    vec2 delta = vec2(0.0);
+    vec3 color = vec3(0.0);
+    uint limit = min(params.max_iterations, params.orbit_count - 1u);
+
+    for (uint i = 0u; i < limit; ++i) {
+        delta = 2.0 * complex_mul(orbit[i], delta) + complex_mul(delta, delta) + dc;
+        vec2 z = orbit[i + 1u] + delta;
+        float norm2 = dot(z, z);
+
+        if (isnan(norm2)) {
+            color = vec3(1.0, 0.0, 1.0);
+            break;
+        }
+
+        if (norm2 > 4.0) {
+            float t = float(i + 1u);
+            color = 0.5 + 0.5 * cos(0.15 * t + vec3(0.0, 1.3, 2.7));
+            break;
+        }
+    }
+
+    imageStore(output_image, pixel, vec4(color, 1.0));
+}

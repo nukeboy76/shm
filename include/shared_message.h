@@ -13,12 +13,13 @@
 #define SHM_OK 0x04
 #define SHM_SEMACQUIRE_ERROR 0x05
 
-#define SHM_MAX_ELEMENTS 4
+#define SHM_MAX_ELEMENTS 1000000000
 
 
 typedef struct {
-    float value;
-} SHM_element;
+    float x;
+    float y;
+} SHM_point;
 
 typedef struct {
     // message type
@@ -26,7 +27,8 @@ typedef struct {
     // number of elements
     uint32_t count;
 
-    SHM_element data[];
+    SHM_point ref_point;
+    SHM_point ref_orbit[];
 } SHM_message;
 
 typedef struct {
@@ -40,6 +42,7 @@ typedef struct {
 
 // init must be called only from producer
 void SHM_shared_message_init(SHM_shared_message *shared);
+SHM_message *SHM_local_message_init(uint32_t len);
 
 int SHM_send(SHM_shared_message *dst, SHM_message *src);
 int SHM_recv(SHM_message *dst, SHM_shared_message *src);

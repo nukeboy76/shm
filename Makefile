@@ -1,6 +1,6 @@
 .PHONY: all run-processor run-visualizer run-all
 
-COMMON = src/common/field.c src/common/shared_message.c
+COMMON = src/common/field.c src/common/shared_message.c src/common/mandelbrot_math.c src/visualizer/fractal_renderer.c
 CC=gcc
 CFLAGS = -std=c11 -Wall -Wextra -Iinclude
 LDLIBS = -lm -lSDL3 -lmpc -lmpfr -lgmp

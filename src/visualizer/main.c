@@ -1,10 +1,20 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_pixels.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/types.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #include <unistd.h>
+
+#include "shared_message.h"
+#include "mandelbrot_math.h"
+#include "fractal_renderer.h"
+
+
+#define WIDTH 800
+#define HEIGHT 600
+
 
 typedef struct {
     SDL_GPUDevice *gpu;
@@ -41,11 +51,28 @@ static void cleanup_app(App *app) {
 const key_t key = 1337;
 
 int main() {
-    int shm_id = shmget(key, 1 * sizeof(SDL_FColor), 0666);
+    int shm_id = shmget(key, sizeof(SHM_shared_message) + CALC_DEPTH * sizeof(SHM_point), 0666);
     printf("visualizer: Shared memory id: %d\n", shm_id);
 
-    SDL_FColor *color_mem = shmat(shm_id, 0, 0);
-    printf("visualizer: Current color (RGBA):    %f    %f    %f    %f\n", color_mem->r, color_mem->g, color_mem->b, color_mem->a);
+    SHM_shared_message *shared = shmat(shm_id, 0, 0);
+    SHM_shared_message_print_info(shared);
+
+    SHM_message *local = SHM_local_message_init(CALC_DEPTH);
+
+    int result = SHM_recv(local, shared);
+    printf("SHM_recv result: %d\n", result);
+
+    printf("Count: %u\n", local->count);
+    printf("Reference point: %f %f\n",
+           local->ref_point.x,
+           local->ref_point.y);
+
+    for (int i = 0; i < 6; i++) {
+        printf("Z[%d]: %f %f\n",
+               i,
+               local->ref_orbit[i].x,
+               local->ref_orbit[i].y);
+    }
 
     // sdl init
     bool initialized __attribute__((cleanup(cleanup_sdl))) = SDL_Init(SDL_INIT_VIDEO);
@@ -56,7 +83,7 @@ int main() {
 
     // window and gpu init and pairing
 
-    SDL_Window *window __attribute__((cleanup(cleanup_window)))= SDL_CreateWindow("Fractal Visualizer", 800, 600, SDL_WINDOW_RESIZABLE);
+    SDL_Window *window __attribute__((cleanup(cleanup_window)))= SDL_CreateWindow("Fractal Visualizer", WIDTH, HEIGHT, SDL_WINDOW_RESIZABLE);
     if (window == NULL) {
         printf("SDL create window error: %s", SDL_GetError());
         return 1;
@@ -77,8 +104,24 @@ int main() {
         .window = window,
     };
 
-
     printf("GPU backend: %s\n", SDL_GetGPUDeviceDriver(gpu_device));
+
+    FractalRenderer renderer
+        __attribute__((cleanup(fractal_renderer_destroy))) = {0};
+
+    if (!fractal_renderer_init(
+            &renderer,
+            gpu_device,
+            local,
+            WIDTH,
+            HEIGHT,
+            0.004f,
+            1000,
+            "shaders/mandelbrot.spv"
+        )) {
+        fprintf(stderr, "%s\n", SDL_GetError());
+        return 1;
+    }
 
     // main loop
 
@@ -110,15 +153,13 @@ int main() {
         }
 
         if (gpu_texture) {
-            SDL_GPUColorTargetInfo gpu_color_target_info = {
-                .texture = gpu_texture,
-                .clear_color = *color_mem,
-                .load_op = SDL_GPU_LOADOP_CLEAR,
-                .store_op = SDL_GPU_STOREOP_STORE
-            };
-            SDL_GPURenderPass *render_pass = SDL_BeginGPURenderPass(gpu_command_buffer, &gpu_color_target_info, 1, NULL);
-            if (render_pass != NULL)
-                SDL_EndGPURenderPass(render_pass);
+            fractal_renderer_draw(
+                &renderer,
+                gpu_command_buffer,
+                gpu_texture,
+                width,
+                height
+            );
         }
 
         if (!SDL_SubmitGPUCommandBuffer(gpu_command_buffer)) {
@@ -126,7 +167,9 @@ int main() {
         }
     }
 
+    free(local);
+
     // release resources via __attribute__
-    shmdt(color_mem);
+    shmdt(shared);
     return 0;
 }

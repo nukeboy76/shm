@@ -7,13 +7,12 @@
 #include <unistd.h>
 
 #include "shared_message.h"
-
-#define N_ELEMENTS 1024
+#include "mandelbrot_math.h"
 
 const key_t key = 1337;
 
 int main() {
-    int shm_id = shmget(key, sizeof(SHM_shared_message) + N_ELEMENTS * sizeof(SHM_message), IPC_CREAT | IPC_EXCL | 0666);
+    int shm_id = shmget(key, sizeof(SHM_shared_message) + CALC_DEPTH * sizeof(SHM_point), IPC_CREAT | IPC_EXCL | 0666);
     printf("processor:  Shared memory id: %d\n", shm_id);
     if (shm_id == -1) {
         perror("shmget");
@@ -29,17 +28,29 @@ int main() {
     SHM_shared_message_init(shared);
     SHM_shared_message_print_info(shared);
 
-    sleep(5);
+    ref_resource res;
+    ref_resource_init(&res, CALC_DEPTH, "(-0.5 0.5)");
 
-    for (int i = 0; i < 16; i++) {
-        SHM_sem_wait(&shared->free_slot);
+    calc_ref_orbit(res.ref_point, res.ref_orbit, CALC_DEPTH);
 
-        shared->message.data[i%4].value += 1.;
+    SHM_sem_wait(&shared->free_slot);
 
-        sem_post(&shared->ready);
+    shared->message.kind = SHM_TYPE_DATA;
+    shared->message.count = CALC_DEPTH;
+    ref_orbit_to_vec2((vec2*)shared->message.ref_orbit, res.ref_orbit, CALC_DEPTH);
+    ref_point_to_float(
+        res.ref_point,
+        &shared->message.ref_point.x,
+        &shared->message.ref_point.y
+    );
 
-        SHM_shared_message_print_info(shared);
-    }
+    sem_post(&shared->ready);
+
+    SHM_shared_message_print_info(shared);
+
+    ref_resource_clear(&res, CALC_DEPTH);
+
+    SHM_sem_wait(&shared->free_slot);
 
     shmdt(shared);
     shmctl(shm_id, IPC_RMID, NULL);
