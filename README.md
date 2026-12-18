@@ -12,11 +12,11 @@ SHared Memory is a small project created to explore the shared memory mechanism 
 
 ## Demo
 
-![Mandelbrot set screenshot 1](./assets/1.png)
-
-![Mandelbrot set screenshot 2](./assets/2.png)
-
-![Mandelbrot set screenshot 3](./assets/3.png)
+<p align="center">
+  <img src="./assets/1.png" height="200" />
+  <img src="./assets/2.png" height="200" />
+  <img src="./assets/3.png" height="200" />
+</p>
 
 ## Installation
 
@@ -27,7 +27,7 @@ Linux with a Vulkan-capable GPU and the appropriate Vulkan driver installed.
 On Arch Linux:
 
 ```bash
-sudo pacman -S --needed base-devel git sdl3 vulkan-icd-loader glslang gmp mpfr libmpc
+sudo pacman -S --needed gcc make git sdl3 vulkan-icd-loader glslang gmp mpfr libmpc
 ```
 
 ### Build and run
@@ -39,18 +39,8 @@ make
 make run-all
 ```
 
-Alternatively, run the two processes separately from the project directory in two terminals:
-
-```bash
-make run-processor
-```
-
-```bash
-make run-visualizer
-```
-
 ### Controls
 
-- **Mouse wheel** — zoom in or out towards the cursor.
-- **Left or middle mouse button + drag** — pan.
-- **Escape** — exit.
+- **Mouse wheel**: zoom in or out towards the cursor.
+- **Left or middle mouse button + drag**: pan.
+- **Escape**: exit.
