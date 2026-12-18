@@ -13,9 +13,9 @@ SHared Memory is a small project created to explore the shared memory mechanism 
 ## Demo
 
 <p align="center">
-  <img src="./assets/1.png" height="200" />
-  <img src="./assets/2.png" height="200" />
-  <img src="./assets/3.png" height="200" />
+  <img src="./assets/1.png" height="220" />
+  <img src="./assets/2.png" height="220" />
+  <img src="./assets/3.png" height="220" />
 </p>
 
 ## Installation
