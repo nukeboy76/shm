@@ -10,13 +10,115 @@ layout(rgba8, set = 1, binding = 0) uniform writeonly image2D output_image;
 
 layout(std140, set = 2, binding = 0) uniform Parameters {
     float scale;
+    int scale_exponent;
     uint orbit_count;
     uint max_iterations;
-    uint padding;
 } params;
 
 vec2 complex_mul(vec2 a, vec2 b) {
     return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+vec3 escape_color(uint i) {
+    return 0.5 + 0.5 * cos(0.15 * float(i + 1u) + vec3(0.0, 1.3, 2.7));
+}
+
+vec3 perturb(vec2 dc) {
+    vec2 delta = vec2(0.0);
+    uint ref_index = 0u;
+
+    for (uint i = 0u; i < params.max_iterations; ++i) {
+        delta = 2.0 * complex_mul(orbit[ref_index], delta) + complex_mul(delta, delta) + dc;
+        ++ref_index;
+        vec2 z = orbit[ref_index] + delta;
+        float norm2 = dot(z, z);
+
+        if (isnan(norm2)) return vec3(1.0, 0.0, 1.0);
+        if (norm2 > 4.0) return escape_color(i);
+
+        if (ref_index == params.orbit_count - 1u || norm2 < dot(delta, delta)) {
+            delta = z;
+            ref_index = 0u;
+        }
+    }
+
+    return vec3(0.0);
+}
+
+struct ScaledComplex {
+    vec2 mantissa;
+    int exponent;
+};
+
+ScaledComplex normalize_complex(vec2 value, int exponent) {
+    float magnitude = max(abs(value.x), abs(value.y));
+    if (magnitude == 0.0) return ScaledComplex(vec2(0.0), 0);
+
+    int shift;
+    frexp(magnitude, shift);
+    return ScaledComplex(ldexp(value, ivec2(-shift)), exponent + shift);
+}
+
+bool is_zero(ScaledComplex value) {
+    return all(equal(value.mantissa, vec2(0.0)));
+}
+
+ScaledComplex scaled_add(ScaledComplex a, ScaledComplex b) {
+    if (is_zero(a)) return b;
+    if (is_zero(b)) return a;
+    if (a.exponent < b.exponent) {
+        ScaledComplex temp = a;
+        a = b;
+        b = temp;
+    }
+
+    int shift = b.exponent - a.exponent;
+    if (shift < -32) return a;
+    return normalize_complex(a.mantissa + ldexp(b.mantissa, ivec2(shift)), a.exponent);
+}
+
+ScaledComplex scaled_mul(ScaledComplex a, ScaledComplex b) {
+    return normalize_complex(complex_mul(a.mantissa, b.mantissa), a.exponent + b.exponent);
+}
+
+bool escapes(ScaledComplex z) {
+    if (is_zero(z) || z.exponent < 1) return false;
+    if (z.exponent > 2) return true;
+    vec2 value = ldexp(z.mantissa, ivec2(z.exponent));
+    return dot(value, value) > 4.0;
+}
+
+bool smaller_norm(ScaledComplex a, ScaledComplex b) {
+    if (is_zero(b)) return false;
+    if (is_zero(a)) return true;
+    int shift = a.exponent - b.exponent;
+    if (shift < -2) return true;
+    if (shift > 2) return false;
+    vec2 value = ldexp(a.mantissa, ivec2(shift));
+    return dot(value, value) < dot(b.mantissa, b.mantissa);
+}
+
+vec3 perturb_deep(ScaledComplex dc) {
+    ScaledComplex delta = ScaledComplex(vec2(0.0), 0);
+    uint ref_index = 0u;
+
+    for (uint i = 0u; i < params.max_iterations; ++i) {
+        ScaledComplex reference = normalize_complex(orbit[ref_index], 0);
+        ScaledComplex linear = scaled_mul(reference, delta);
+        ++linear.exponent;
+        delta = scaled_add(scaled_add(linear, scaled_mul(delta, delta)), dc);
+        ++ref_index;
+        ScaledComplex z = scaled_add(normalize_complex(orbit[ref_index], 0), delta);
+
+        if (escapes(z)) return escape_color(i);
+
+        if (ref_index == params.orbit_count - 1u || smaller_norm(z, delta)) {
+            delta = z;
+            ref_index = 0u;
+        }
+    }
+
+    return vec3(0.0);
 }
 
 void main() {
@@ -25,28 +127,15 @@ void main() {
 
     if (any(greaterThanEqual(pixel, size))) return;
 
-    vec2 dc = (vec2(pixel) + 0.5 - vec2(size) * 0.5) * params.scale;
-    dc.y = -dc.y;
+    vec2 offset = vec2(pixel) + 0.5 - vec2(size) * 0.5;
+    offset.y = -offset.y;
+    vec2 dc = offset * params.scale;
 
-    vec2 delta = vec2(0.0);
-    vec3 color = vec3(0.0);
-    uint limit = min(params.max_iterations, params.orbit_count - 1u);
-
-    for (uint i = 0u; i < limit; ++i) {
-        delta = 2.0 * complex_mul(orbit[i], delta) + complex_mul(delta, delta) + dc;
-        vec2 z = orbit[i + 1u] + delta;
-        float norm2 = dot(z, z);
-
-        if (isnan(norm2)) {
-            color = vec3(1.0, 0.0, 1.0);
-            break;
-        }
-
-        if (norm2 > 4.0) {
-            float t = float(i + 1u);
-            color = 0.5 + 0.5 * cos(0.15 * t + vec3(0.0, 1.3, 2.7));
-            break;
-        }
+    vec3 color;
+    if (params.scale_exponent >= -80) {
+        color = perturb(ldexp(dc, ivec2(params.scale_exponent)));
+    } else {
+        color = perturb_deep(normalize_complex(dc, params.scale_exponent));
     }
 
     imageStore(output_image, pixel, vec4(color, 1.0));

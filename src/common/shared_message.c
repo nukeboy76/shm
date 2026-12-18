@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <semaphore.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -9,9 +10,19 @@
 #include "shared_message.h"
 
 
-void SHM_shared_message_init(SHM_shared_message *shared) {
-    sem_init(&shared->free_slot, 1, 1);
-    sem_init(&shared->ready, 1, 0);
+int SHM_shared_message_init(SHM_shared_message *shared) {
+    if (sem_init(&shared->free_slot, 1, 1) == -1) return -1;
+    if (sem_init(&shared->ready, 1, 0) == -1) {
+        sem_destroy(&shared->free_slot);
+        return -1;
+    }
+    if (sem_init(&shared->request_ready, 1, 0) == -1) {
+        sem_destroy(&shared->ready);
+        sem_destroy(&shared->free_slot);
+        return -1;
+    }
+    atomic_store_explicit(&shared->initialized, true, memory_order_release);
+    return 0;
 }
 
 SHM_message *SHM_local_message_init(uint32_t len) {
@@ -64,14 +75,14 @@ int SHM_send(SHM_shared_message *dst, SHM_message *src) {
     return SHM_OK;
 }
 
-int SHM_recv(SHM_message *dst, SHM_shared_message *src) {
+int SHM_recv(SHM_message *dst, SHM_shared_message *src, uint32_t capacity) {
     if (SHM_sem_wait(&src->ready) == -1) {
         return SHM_SEMACQUIRE_ERROR;
     }
 
     if (src->message.kind == SHM_TYPE_DATA) {
         uint32_t n = src->message.count;
-        if (n > SHM_MAX_ELEMENTS) {
+        if (n > capacity || n > SHM_MAX_ELEMENTS) {
             sem_post(&src->free_slot);
             return SHM_TOO_BIG;
         } else {

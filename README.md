@@ -1,29 +1,56 @@
-# SDL_GPU Mandelbrot renderer
+# SHared Memory
 
-Add `include/fractal_renderer.h`, `src/visualizer/fractal_renderer.c`, and `shaders/mandelbrot.comp` to the corresponding project directories. Uses the existing `shared_message.h` (`SHM_message`, `SHM_point`). No changes to the IPC or math modules are required.
+SHared Memory is a small project created to explore the shared memory mechanism in Linux. It launches two processes that compute and render the Mandelbrot set using orbit perturbation. The first computes the reference orbit, while the second receives it and renders the set.
 
-Compile GLSL: `glslangValidator -V shaders/mandelbrot.comp -o shaders/mandelbrot.spv` (Arch package: `glslang`). Add `src/visualizer/fractal_renderer.c` to the visualizer target and use the existing SDL3 linkage and include flags (`-Iinclude`).
+## Features
 
-After SDL_ClaimWindowForGPUDevice succeeds and after the message is received, initialize a new zeroed renderer exactly once:
+- Uses **SHARED** 🤯 memory.
+- Uses arbitrary-precision arithmetic in the CPU process, allowing zooming down to a scale of `10^-299` complex units per pixel.
+- (Almost) infinite zooming and panning.
+- SDL3, Vulkan, and SPIR-V under the hood of the renderer.
+- Renders the **MANDELBROT SET** (God, what else could we possibly need?)
 
-```c
-FractalRenderer renderer = {0};
-if (!fractal_renderer_init(&renderer, gpu_device, local,
-                           WIDTH, HEIGHT, 0.004f, 1000,
-                           "shaders/mandelbrot.spv")) {
-    fprintf(stderr, "Fractal renderer: %s\n", SDL_GetError());
-    return 1;
-}
+## Demo
+
+![Mandelbrot set screenshot 1](./assets/1.png)
+
+![Mandelbrot set screenshot 2](./assets/2.png)
+
+![Mandelbrot set screenshot 3](./assets/3.png)
+
+## Installation
+
+### Dependencies
+
+Linux with a Vulkan-capable GPU and the appropriate Vulkan driver installed.
+
+On Arch Linux:
+
+```bash
+sudo pacman -S --needed base-devel git sdl3 vulkan-icd-loader glslang gmp mpfr libmpc
 ```
 
-Replace the existing `if (gpu_texture) { ... render pass ... }` block with:
+### Build and run
 
-```c
-if (gpu_texture) {
-    fractal_renderer_draw(&renderer, gpu_command_buffer, gpu_texture, width, height);
-}
+```bash
+git clone https://github.com/nukeboy76/shm.git
+cd shm
+make
+make run-all
 ```
 
-Call `fractal_renderer_destroy(&renderer)` before destroying the GPU device (including error exits after successful initialization, or use a GNU cleanup attribute on `renderer`). The function submits GPU commands during initialization and releases temporary resources through SDL's deferred release mechanism. The received local message may be freed after initialization returns successfully if no longer used.
+Alternatively, run the two processes separately from the project directory in two terminals:
 
-The output is computed once, centered on the reference point used to generate the orbit. Scale is complex units per pixel. The image is stretched to fit the window on resize. Black denotes points that did not escape within the iteration limit, magenta denotes NaN. No rebasing, dynamic zoom, or glitch correction is included. FP32 limits apply. Source was reviewed against SDL3 API docs; no SDL3 headers or GLSL compiler were available in the authoring environment, so this is not a build- or runtime-tested release.
+```bash
+make run-processor
+```
+
+```bash
+make run-visualizer
+```
+
+### Controls
+
+- **Mouse wheel** — zoom in or out towards the cursor.
+- **Left or middle mouse button + drag** — pan.
+- **Escape** — exit.

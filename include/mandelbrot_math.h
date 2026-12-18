@@ -1,8 +1,11 @@
 #include <stdbool.h>
 #include <stdint.h>
+
 #include <mpc.h>
 
 #define PRECISION 1024
+#define REF_POINT "(-0.5 0.5)"
+#define INITIAL_ITERATIONS 1000
 
 #define CALC_DEPTH 10000
 #define SCALE 0.02
@@ -26,7 +29,7 @@ typedef struct {
 void ref_resource_init(ref_resource *res, int orbit_len, char *ref_point_str);
 void ref_resource_clear(ref_resource *res, int orbit_len);
 
-void calc_ref_orbit(mpc_t ref_point, mpc_t *ref_orbit, uint32_t ref_orbit_len);
+uint32_t calc_ref_orbit(mpc_t ref_point, mpc_t *ref_orbit, uint32_t ref_orbit_len);
 
 bool is_point_in_mandelbrot_set(vec2 point, vec2 *ref_orbit, uint32_t ref_orbit_len);
 

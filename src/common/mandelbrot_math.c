@@ -1,7 +1,8 @@
 #include <stdbool.h>
 #include <stdint.h>
-#include <mpc.h>
 #include <stdlib.h>
+
+#include <mpc.h>
 
 #include "mandelbrot_math.h"
 
@@ -26,17 +27,28 @@ void ref_resource_clear(ref_resource *res, int orbit_len) {
     free(res->ref_orbit);
 }
 
-void calc_ref_orbit(mpc_t ref_point, mpc_t *ref_orbit, uint32_t ref_orbit_len) {
-    if (ref_orbit_len <= 0) {
-        return;
+uint32_t calc_ref_orbit(mpc_t ref_point, mpc_t *ref_orbit, uint32_t ref_orbit_len) {
+    if (ref_orbit_len == 0) {
+        return 0;
     }
 
     mpc_set_d_d(ref_orbit[0], 0., 0., MPC_RNDNN);
 
+    mpfr_t norm;
+    mpfr_init2(norm, PRECISION);
+
     for (uint32_t i = 1; i < ref_orbit_len; i++) {
         mpc_sqr(ref_orbit[i], ref_orbit[i-1], MPC_RNDNN);
         mpc_add(ref_orbit[i], ref_orbit[i], ref_point, MPC_RNDNN);
+        mpc_norm(norm, ref_orbit[i], MPFR_RNDN);
+        if (mpfr_cmp_ui(norm, 4) > 0) {
+            mpfr_clear(norm);
+            return i + 1;
+        }
     }
+
+    mpfr_clear(norm);
+    return ref_orbit_len;
 }
 
 bool is_point_in_mandelbrot_set(vec2 point, vec2 *ref_orbit, uint32_t ref_orbit_len) {
